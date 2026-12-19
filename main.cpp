@@ -1,5 +1,6 @@
 #include <iostream>
 #include <vector>
+#include <print>
 
 // define available operations
 enum class Op
@@ -51,6 +52,23 @@ public:
     bool running = true;
     std::vector<int> stack{};
     std::vector<Instr> code{};
+
+    // const makes our compiler enforce "read dont modify" on our pc
+    int getPc() const { return this->pc; }
+    void dump() const
+    {
+        std::cout << "pc=" << pc << " ";
+        if (pc < static_cast<int>(code.size())) {
+            const Instr& instr = code[pc];
+            std::cout << OpName(instr.op) << " ";
+        }
+        std::cout << "stack=[";
+        for (int x : stack)
+        {
+            std::cout << stack.back() << " ";
+        }
+        std::cout << "]" << '\n';
+    }
     // a step: 1. a program is not running; 2. a program executes it's next instruction; 3. a program stops
     void step()
     {
@@ -124,7 +142,9 @@ public:
 
 int main() {
     VM vm;
-    vm.code = { {Op::PUSH, 8}, {Op::PRINT, 0}, {Op::HALT, 0} };
+    vm.code = { {Op::PUSH, 8}, {Op::PUSH, 7}, {Op::HALT, 0} };
+    vm.dump();
     vm.run();
+    vm.dump();
     return 0;
 }
