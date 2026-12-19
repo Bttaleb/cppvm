@@ -1,6 +1,5 @@
 #include <iostream>
 #include <vector>
-#include <string_view>
 
 // define available operations
 enum class Op
@@ -20,9 +19,11 @@ struct Instr
 };
 
 // running code
-std::vector<Instr> code{ {Op::ADD, 4}, {Op::HALT, 0} };
+std::vector<Instr> code{ {Op::PUSH, 7}, {Op::PRINT, 0}, {Op::HALT, 0} };
 
 // or can return a string_view: read only window onto existing text (same cost as pointer)
+// cout << const char* reads chars until '\0' (dereferences the pointer)
+// so this must never return nullptr. Unknown ops get (?) instead
 const char* OpName(Op op) {
     switch (op) {
         case Op::ADD: { return "(ADD)"; }
@@ -31,7 +32,7 @@ const char* OpName(Op op) {
         case Op::HALT: { return "(HALT)"; }
         case Op::PUSH: { return "(PUSH)"; }
     }
-    return nullptr; // dereference ptr!
+    return "(?)";
 }
 
 // avoid guards for each Operation: ask the instruction how many values it needs
@@ -53,12 +54,14 @@ int main() {
 
   while (running)
   {
+
     Instr instr = code[pc];
+
     if (stack.size() < needs(instr.op)) {
-        std::cout << "instr " << OpName(instr.op) << " requires " << needs(instr.op) << " values, stack has " << stack.size() << '\n';
-        running = false;
+        std::cout << "fail at pc=" << pc << " instr " << OpName(instr.op) << " requires " << needs(instr.op) << " values, stack has " << stack.size() << '\n';
         break;
     }
+
     switch (instr.op)
     {
       case Op::PUSH:
