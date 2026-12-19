@@ -19,7 +19,7 @@ struct Instr
 };
 
 // running code
-std::vector<Instr> code{ {Op::PUSH, 7}, {Op::PRINT, 0}, {Op::HALT, 0} };
+std::vector<Instr> code{ {Op::PUSH, 7}, {Op::PRINT, 0} };
 
 // or can return a string_view: read only window onto existing text (same cost as pointer)
 // cout << const char* reads chars until '\0' (dereferences the pointer)
@@ -52,7 +52,7 @@ int main() {
   int pc = 0;
   bool running = true;
 
-  while (running)
+  while (pc < static_cast<int>(code.size()) && running)
   {
 
     Instr instr = code[pc];
