@@ -19,10 +19,10 @@ struct Instr
   int Operand{};
 };
 
-// or can return a string_view: read only window onto existing text (same cost as pointer)
 // cout << const char* reads chars until '\0' (dereferences the pointer)
 // so this must never return nullptr. Unknown ops get (?) instead
 const char* OpName(Op op) {
+// or can return a string_view: read only window onto existing text (same cost as pointer)
     switch (op) {
         case Op::ADD: { return "(ADD)"; }
         case Op::SUB: { return "(SUB)"; }
@@ -65,7 +65,7 @@ public:
         std::cout << "stack=[";
         for (int x : stack)
         {
-            std::cout << stack.back() << " ";
+            std::cout << x << " ";
         }
         std::cout << "]" << '\n';
     }
@@ -142,9 +142,11 @@ public:
 
 int main() {
     VM vm;
-    vm.code = { {Op::PUSH, 8}, {Op::PUSH, 7}, {Op::HALT, 0} };
-    vm.dump();
-    vm.run();
-    vm.dump();
+    vm.code = { {Op::PUSH, 8}, {Op::PUSH, -7}, {Op::SUB, 0}, {Op::PUSH, 89}, {Op::PUSH, 123}, {Op::ADD, 0}, {Op::PRINT, 0} };
+    while (vm.running) {
+        vm.dump();
+        std::cin.get();
+        vm.step();
+    }
     return 0;
 }
