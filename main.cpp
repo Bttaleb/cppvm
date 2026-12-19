@@ -18,9 +18,6 @@ struct Instr
   int Operand{};
 };
 
-// running code
-std::vector<Instr> code{ {Op::PUSH, 7}, {Op::PRINT, 0} };
-
 // or can return a string_view: read only window onto existing text (same cost as pointer)
 // cout << const char* reads chars until '\0' (dereferences the pointer)
 // so this must never return nullptr. Unknown ops get (?) instead
@@ -46,58 +43,88 @@ std::size_t needs(Op op) {
     }
 }
 
-int main() {
-
-  std::vector<int> stack;
-  int pc = 0;
-  bool running = true;
-
-  while (pc < static_cast<int>(code.size()) && running)
-  {
-
-    Instr instr = code[pc];
-
-    if (stack.size() < needs(instr.op)) {
-        std::cout << "fail at pc=" << pc << " instr " << OpName(instr.op) << " requires " << needs(instr.op) << " values, stack has " << stack.size() << '\n';
-        break;
-    }
-
-    switch (instr.op)
+struct VM
+{
+private:
+    int pc {};
+public:
+    bool running = true;
+    std::vector<int> stack{};
+    std::vector<Instr> code{};
+    // a step: 1. a program is not running; 2. a program executes it's next instruction; 3. a program stops
+    void step()
     {
-      case Op::PUSH:
+
+        // bounds check to protect our read
+        if (!running || pc >= static_cast<int>(code.size()))
         {
-          stack.push_back(instr.Operand);
-          break;
+            running = false;
+            return;
         }
-      case Op::ADD:
+
+        const Instr& instr = code[pc];
+
+        if (stack.size() < needs(instr.op))
         {
-          int b = stack.back();
-          stack.pop_back();
-          int a = stack.back();
-          stack.pop_back();
-          stack.push_back(b + a);
-          break;
+            std::cout << "fail at pc=" << pc << " instr " << OpName(instr.op) << " requires " << needs(instr.op) << " values, stack has " << stack.size() << '\n';
+            running = false;
+            return;
         }
-      case Op::SUB:
+
+        switch(instr.op)
         {
-          int b = stack.back();
-          stack.pop_back();
-          int a = stack.back();
-          stack.pop_back();
-          stack.push_back(a - b);
-          break;
-        }
-      case Op::PRINT:
+            case Op::PUSH:
         {
-          int x = stack.back();
-          stack.pop_back();
-          std::cout << x << '\n';
-          break;
+            stack.push_back(instr.Operand);
+            break;
         }
-      case Op::HALT:
-        running = false;
-        break;
+            case Op::ADD:
+        {
+            int b = stack.back();
+            stack.pop_back();
+            int a = stack.back();
+            stack.pop_back();
+            stack.push_back(b + a);
+            break;
+        }
+            case Op::SUB:
+        {
+            int b = stack.back();
+            stack.pop_back();
+            int a = stack.back();
+            stack. pop_back();
+            stack.push_back(a - b);
+            break;
+        }
+            case Op::PRINT:
+        {
+            int x = stack.back();
+            stack.pop_back();
+            std::cout << x << '\n';
+            break;
+        }
+            case Op::HALT:
+        {
+            running = false;
+            break;
+        }
+        }
+        ++pc;
     }
-    ++pc;
-  }
+    // running a program is a full series of steps
+    void run()
+    {
+        while (running)
+        {
+            step();
+        }
+    }
+};
+
+
+int main() {
+    VM vm;
+    vm.code = { {Op::PUSH, 8}, {Op::PRINT, 0}, {Op::HALT, 0} };
+    vm.run();
+    return 0;
 }
