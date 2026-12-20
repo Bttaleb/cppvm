@@ -13,7 +13,9 @@ enum class Op
   HALT,
   MULT,
   DIV,
-  MOD
+  MOD,
+  STORE,
+  LOAD
 };
 
 // a single instruction: Operation and value to operate on
@@ -36,6 +38,8 @@ const char* OpName(Op op) {
         case Op::MULT: { return "(MULT)"; }
         case Op::DIV: { return "(DIV)"; }
         case Op::MOD: { return "(MOD)"; }
+        case Op::STORE: { return "(STORE)"; }
+        case Op::LOAD: { return "(LOAD)"; }
     }
     return "(?)";
 }
@@ -51,9 +55,12 @@ std::size_t needs(Op op) {
         case Op::PRINT: { return 1; }
         case Op::HALT: { return 0; }
         case Op::PUSH: { return 0; }
+        case Op::STORE: { return 1; }
+        case Op::LOAD: { return 0; }
     }
     return 0;
 }
+
 
 struct VM
 {
@@ -69,6 +76,7 @@ public:
     bool running = true;
     std::vector<int> stack{};
     std::vector<Instr> code{};
+    std::vector<int> slot = std::vector<int>(16);
 
     // A VM must be created with its program, so it's never half ready
     // (running with empty code)
@@ -125,7 +133,18 @@ public:
                 running = false;
                 return;
             }
+        }
 
+        auto canStoreLoad = [size = static_cast<int>(slot.size())](int n) { return (n >= 0) && (n < size); };
+        if (instr.op == Op::STORE || instr.op == Op::LOAD)
+        {
+            int n = instr.Operand;
+            if (!canStoreLoad(n))
+            {
+                std::cout << "undef at pc=" << pc << " cannot perform " << OpName(instr.op) << " bad return, n=" << n << '\n';
+                running = false;
+                return;
+            }
         }
 
         switch(instr.op)
@@ -170,6 +189,16 @@ public:
             stack.push_back(a % b);
             break;
         }
+            case Op::STORE:
+        {
+            slot[instr.Operand] = pop();
+            break;
+        }
+            case Op::LOAD:
+        {
+            stack.push_back(slot[instr.Operand]);
+            break;
+        }
             case Op::PRINT:
         {
             int x = stack.back();
@@ -197,11 +226,11 @@ public:
 
 
 int main() {
-    std::vector<Instr> program{ {Op::PUSH, 7}, {Op::PUSH, -1}, {Op::DIV, 0}, {Op::PRINT, 0}, {Op::HALT, 0} };
+    std::vector<Instr> program{ {Op::PUSH, 5}, {Op::STORE, 1}, {Op::PUSH, 2}, {Op::LOAD, 1}, {Op::ADD, 0}, {Op::PRINT, 0} };
     VM vm{program};
     while (vm.running) {
         vm.dump();
-        std::get();
+        std::cin.get();
         vm.step();
     }
     return 0;
