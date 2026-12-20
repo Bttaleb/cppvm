@@ -1,7 +1,8 @@
 #include <climits>
 #include <iostream>
 #include <vector>
-#include <print>
+
+#define SLOT_INDEX 16
 
 // define available operations
 enum class Op
@@ -15,7 +16,9 @@ enum class Op
   DIV,
   MOD,
   STORE,
-  LOAD
+  LOAD,
+  JMP,
+  JZ
 };
 
 // a single instruction: Operation and value to operate on
@@ -40,6 +43,8 @@ const char* OpName(Op op) {
         case Op::MOD: { return "(MOD)"; }
         case Op::STORE: { return "(STORE)"; }
         case Op::LOAD: { return "(LOAD)"; }
+        case Op::JMP: { return "(JMP)"; }
+        case Op::JZ: { return "(JZ)"; }
     }
     return "(?)";
 }
@@ -57,6 +62,8 @@ std::size_t needs(Op op) {
         case Op::PUSH: { return 0; }
         case Op::STORE: { return 1; }
         case Op::LOAD: { return 0; }
+        case Op::JMP: { return 0; }
+        case Op::JZ: { return 1; }
     }
     return 0;
 }
@@ -76,7 +83,7 @@ public:
     bool running = true;
     std::vector<int> stack{};
     std::vector<Instr> code{};
-    std::vector<int> slot = std::vector<int>(16);
+    std::vector<int> slot = std::vector<int>(SLOT_INDEX);
 
     // A VM must be created with its program, so it's never half ready
     // (running with empty code)
@@ -111,6 +118,7 @@ public:
             return;
         }
 
+        // read the first instruction (pc=0), then increment pc for the next step()
         const Instr& instr = code[pc];
 
         // underflow check to protect our peek
@@ -121,8 +129,8 @@ public:
             return;
         }
 
+        // division check to protect from undef behavior
         auto canDivMod = [](int a, int b) { return (b != 0) && !(a == INT_MIN && b == -1); };
-
         if (instr.op == Op::MOD || instr.op == Op::DIV)
         {
             int b = stack.back();
@@ -135,18 +143,32 @@ public:
             }
         }
 
-        auto canStoreLoad = [size = static_cast<int>(slot.size())](int n) { return (n >= 0) && (n < size); };
+        // store/load check to guard slot bounds
+        auto inBounds = [](int n, int size) { return (n >= 0) && (n < size); };
         if (instr.op == Op::STORE || instr.op == Op::LOAD)
         {
-            int n = instr.Operand;
-            if (!canStoreLoad(n))
+            if (!inBounds(instr.Operand, slot.size()))
             {
-                std::cout << "undef at pc=" << pc << " cannot perform " << OpName(instr.op) << " bad return, n=" << n << '\n';
+                std::cout << "undef at pc=" << pc << " cannot perform " << OpName(instr.op) << " on slot index n=" << instr.Operand << '\n';
+                running = false;
+                return;
+            }
+        }
+        
+        // guard against invalid JMP/JZ targets
+        if (instr.op == Op::JMP || instr.op == Op::JZ)
+        {
+            if (!inBounds(instr.Operand, code.size()))
+            {
+                std::cout << "undef at pc=" << pc << " cannot perform " << OpName(instr.op) << " to line n=" << instr.Operand << '\n';
                 running = false;
                 return;
             }
         }
 
+        ++pc;
+
+        // all operations should be safe by this point, safety checks are required above
         switch(instr.op)
         {
             case Op::PUSH:
@@ -211,8 +233,16 @@ public:
             running = false;
             break;
         }
+            case Op::JMP:
+        {
+            pc = instr.Operand;
+            break;
         }
-        ++pc;
+            case Op::JZ:
+            int x = pop();
+            if (x == 0) { pc = instr.Operand; }
+            break;
+        }
     }
     // running a program is a full series of steps
     void run()
@@ -224,9 +254,8 @@ public:
     }
 };
 
-
 int main() {
-    std::vector<Instr> program{ {Op::PUSH, 5}, {Op::STORE, 1}, {Op::PUSH, 2}, {Op::LOAD, 1}, {Op::ADD, 0}, {Op::PRINT, 0} };
+    std::vector<Instr> program{ {Op::PUSH, 1}, {Op::PRINT, 0}, {Op::JMP, 9} };
     VM vm{program};
     while (vm.running) {
         vm.dump();
