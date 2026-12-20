@@ -1,3 +1,4 @@
+#include <climits>
 #include <iostream>
 #include <vector>
 #include <print>
@@ -10,6 +11,9 @@ enum class Op
   ADD,
   SUB,
   HALT,
+  MULT,
+  DIV,
+  MOD
 };
 
 // a single instruction: Operation and value to operate on
@@ -29,6 +33,9 @@ const char* OpName(Op op) {
         case Op::PRINT: { return "(PRINT)"; }
         case Op::HALT: { return "(HALT)"; }
         case Op::PUSH: { return "(PUSH)"; }
+        case Op::MULT: { return "(MULT)"; }
+        case Op::DIV: { return "(DIV)"; }
+        case Op::MOD: { return "(MOD)"; }
     }
     return "(?)";
 }
@@ -38,20 +45,36 @@ std::size_t needs(Op op) {
     switch(op) {
         case Op::ADD: { return 2; }
         case Op::SUB: { return 2; }
+        case Op::MULT: { return 2;}
+        case Op::DIV: { return 2;}
+        case Op::MOD: { return 2;}
         case Op::PRINT: { return 1; }
         case Op::HALT: { return 0; }
         case Op::PUSH: { return 0; }
     }
+    return 0;
 }
 
 struct VM
 {
 private:
     int pc {};
+    int pop()
+    {
+        int value = stack.back();
+        stack.pop_back();
+        return value;
+    }
 public:
     bool running = true;
     std::vector<int> stack{};
     std::vector<Instr> code{};
+
+    // A VM must be created with its program, so it's never half ready
+    // (running with empty code)
+    explicit VM(const std::vector<Instr>& program)
+        : code{program}
+    {}
 
     // const makes our compiler enforce "read dont modify" on our pc
     int getPc() const { return this->pc; }
@@ -73,7 +96,7 @@ public:
     void step()
     {
 
-        // bounds check to protect our read
+        // bounds check to protect code[pc] read
         if (!running || pc >= static_cast<int>(code.size()))
         {
             running = false;
@@ -82,11 +105,27 @@ public:
 
         const Instr& instr = code[pc];
 
+        // underflow check to protect our peek
         if (stack.size() < needs(instr.op))
         {
             std::cout << "fail at pc=" << pc << " instr " << OpName(instr.op) << " requires " << needs(instr.op) << " values, stack has " << stack.size() << '\n';
             running = false;
             return;
+        }
+
+        auto canDivMod = [](int a, int b) { return (b != 0) && !(a == INT_MIN && b == -1); };
+
+        if (instr.op == Op::MOD || instr.op == Op::DIV)
+        {
+            int b = stack.back();
+            int a = stack[stack.size() - 2];
+            if (!canDivMod(a, b))
+            {
+                std::cout << "undef at pc=" << pc << " cannot perform " << a << " " << OpName(instr.op) << " " << b << '\n';
+                running = false;
+                return;
+            }
+
         }
 
         switch(instr.op)
@@ -98,27 +137,44 @@ public:
         }
             case Op::ADD:
         {
-            int b = stack.back();
-            stack.pop_back();
-            int a = stack.back();
-            stack.pop_back();
+            int b = pop();
+            int a = pop();
             stack.push_back(b + a);
             break;
         }
             case Op::SUB:
         {
-            int b = stack.back();
-            stack.pop_back();
-            int a = stack.back();
-            stack. pop_back();
+            int b = pop();
+            int a = pop();
             stack.push_back(a - b);
+            break;
+        }
+            case Op::MULT:
+        {
+            int b = pop();
+            int a = pop();
+            stack.push_back(a * b);
+            break;
+        }
+            case Op::DIV:
+        {
+            int b = pop();
+            int a = pop();
+            stack.push_back(a / b);
+            break;
+        }
+            case Op::MOD:
+        {
+            int b = pop();
+            int a = pop();
+            stack.push_back(a % b);
             break;
         }
             case Op::PRINT:
         {
             int x = stack.back();
             stack.pop_back();
-            std::cout << x << '\n';
+            std::cout << "PRINTED: " << x << '\n';
             break;
         }
             case Op::HALT:
@@ -141,11 +197,11 @@ public:
 
 
 int main() {
-    VM vm;
-    vm.code = { {Op::PUSH, 8}, {Op::PUSH, -7}, {Op::SUB, 0}, {Op::PUSH, 89}, {Op::PUSH, 123}, {Op::ADD, 0}, {Op::PRINT, 0} };
+    std::vector<Instr> program{ {Op::PUSH, 7}, {Op::PUSH, -1}, {Op::DIV, 0}, {Op::PRINT, 0}, {Op::HALT, 0} };
+    VM vm{program};
     while (vm.running) {
         vm.dump();
-        std::cin.get();
+        std::get();
         vm.step();
     }
     return 0;

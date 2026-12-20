@@ -1,4 +1,8 @@
-=======
+# My build outputs
+vm
+main
+*.dSYM/
+
 # Prerequisites
 *.d
 
